@@ -1338,6 +1338,16 @@ function triggerIlluminEcommerceEvent(ecommerce_data, options = {}, event_type =
 }
 
 // ** StackAdapt ** //
+// Masterworks-wide StackAdapt universal pixel ID (same value as the saq('ts', ...) page-view call in the StackAdapt base tag).
+const STACKADAPT_UNIVERSAL_PIXEL_ID = "QVvWr0Is6xV_LSI1AGvhOQ";
+
+// Standalone conversion pixels (saq 'conv') cannot be used as audiences. Every conversion pixel has an event retargeting
+// "twin" in StackAdapt whose rule is: Event key "action" equals the conversion pixel's ID. Sending that ID as "action" on the
+// universal pixel stream is what feeds the twin, so audiences (inclusion/exclusion) can be built from conversion events.
+function fireStackAdaptAudienceEvent(conversion_id, data = {}) {
+	saq("ts", STACKADAPT_UNIVERSAL_PIXEL_ID, { ...data, action: conversion_id });
+}
+
 function triggerStackAdaptEcommerceEvent(ecommerce_data, options = {}, event_type = "conv") {
 	if (typeof saq === "undefined") {
 		throw new MasterworksTelemetryError("saq is undefined", { ecommerce_data: ecommerce_data, event_type: event_type, options: options }).reportError();
@@ -1357,10 +1367,16 @@ function triggerStackAdaptEcommerceEvent(ecommerce_data, options = {}, event_typ
 	// and the sustainer conversion pixel fires additionally on top of it when applicable —
 	// so a sustainer donation fires both, not one or the other.
 	saq(event_type, options.conversion_id, conversionData);
+	if (event_type === "conv") {
+		fireStackAdaptAudienceEvent(options.conversion_id, conversionData);
+	}
 
 	const hasSustainer = ecommerce_data.items.some((item) => item.category === "sustainer");
 	if (hasSustainer && options.sustainer_conversion_id && typeof options.sustainer_conversion_id === "string") {
 		saq(event_type, options.sustainer_conversion_id, conversionData);
+		if (event_type === "conv") {
+			fireStackAdaptAudienceEvent(options.sustainer_conversion_id, conversionData);
+		}
 	}
 }
 
@@ -2078,6 +2094,9 @@ function fireStackAdaptCustomEvent(event_type, options = {}) {
 	}
 
 	saq(event_type, options.conversion_id);
+	if (event_type === "conv") {
+		fireStackAdaptAudienceEvent(options.conversion_id);
+	}
 }
 
 function fireGoogleAdsCustomEvent(event_type, event_name, options = {}) {
